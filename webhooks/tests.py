@@ -1,9 +1,11 @@
 from datetime import date
+from unittest import mock
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from . import mailchimp_client
 from .models import EventTag
 from .tags import get_event_tag, get_mailchimp_tag
 
@@ -125,3 +127,23 @@ class EventTagUITests(TestCase):
         resp = self.client.post(reverse('webhooks:tag_delete', args=[tag.id]))
         self.assertRedirects(resp, reverse('webhooks:tag_list'))
         self.assertFalse(EventTag.objects.filter(id=tag.id).exists())
+
+
+@override_settings(MAILCHIMP_API_KEY='key-us1', MAILCHIMP_AUDIENCE_ID='list1')
+class SetMergeFieldsTests(TestCase):
+    @mock.patch('webhooks.mailchimp_client._request', return_value={'id': 'x'})
+    def test_upserts_member_so_missing_contacts_are_created(self, req):
+        ok = mailchimp_client.set_merge_fields('New@Example.com', {'UBERLINK': 'https://r.uber.com/A'})
+        self.assertTrue(ok)
+        method, path, body = req.call_args.args
+        self.assertEqual(method, 'PUT')
+        self.assertEqual(path, f'/lists/list1/members/{mailchimp_client._subscriber_hash("new@example.com")}')
+        self.assertEqual(body, {
+            'email_address': 'New@Example.com',
+            'status_if_new': 'subscribed',
+            'merge_fields': {'UBERLINK': 'https://r.uber.com/A'},
+        })
+
+    @mock.patch('webhooks.mailchimp_client._request', return_value=None)
+    def test_failure_returns_false(self, req):
+        self.assertFalse(mailchimp_client.set_merge_fields('a@example.com', {'UBERLINK': 'x'}))

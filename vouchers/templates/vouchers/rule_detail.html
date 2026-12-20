@@ -1,0 +1,147 @@
+{% extends "webhooks/base.html" %}
+{% load tz %}
+
+{% block title %}{{ rule.name }} — Uber Vouchers — Marketing Ops Dashboard{% endblock %}
+{% block extra_head %}{% include "vouchers/_styles.html" %}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'vouchers:rule_list' %}">Uber Vouchers</a></li>
+    <li class="breadcrumb-item active">{{ rule.name }}</li>
+  </ol>
+</nav>
+
+<div class="page-header">
+  <h1>
+    {{ rule.name }}
+    {% if rule.is_active %}<span class="badge badge-active align-middle ms-1">Active</span>{% else %}<span class="badge badge-inactive align-middle ms-1">Inactive</span>{% endif %}
+  </h1>
+  <div class="d-flex gap-2">
+    <form method="post" action="{% url 'vouchers:rule_sync' rule.id %}" class="m-0">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-sm btn-outline-secondary" {% if not integrations.uber %}disabled title="Uber is not configured"{% endif %}>
+        <i class="bi bi-arrow-repeat"></i> Sync with Uber now
+      </button>
+    </form>
+    <a href="{% url 'vouchers:rule_edit' rule.id %}" class="btn btn-sm btn-outline-secondary"><i class="bi bi-pencil"></i> Edit</a>
+    <a href="{% url 'vouchers:rule_delete' rule.id %}" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash3"></i></a>
+  </div>
+</div>
+
+{% include "vouchers/_integrations.html" %}
+
+{% if rule.last_error %}
+<div class="alert alert-danger mb-4">
+  <i class="bi bi-x-octagon me-1"></i> <strong>Last Uber sync failed:</strong> {{ rule.last_error }}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md">
+    <div class="card stat-tile"><div class="stat-value">{{ stats.sent }}{% if rule.max_vouchers %}<span class="text-muted" style="font-size:0.9rem;"> / {{ rule.max_vouchers }}</span>{% endif %}</div><div class="stat-label">Sent</div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-tile"><div class="stat-value">{{ stats.pending }}</div><div class="stat-label">Pending</div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-tile"><div class="stat-value">{{ stats.failed }}</div><div class="stat-label">Failed</div></div>
+  </div>
+  <div class="col-6 col-md">
+    <div class="card stat-tile"><div class="stat-value">{{ stats.unclaimed }}</div><div class="stat-label">Codes ready</div></div>
+  </div>
+  {% if stats.capped %}
+  <div class="col-6 col-md">
+    <div class="card stat-tile"><div class="stat-value">{{ stats.capped }}</div><div class="stat-label">Over cap</div></div>
+  </div>
+  {% endif %}
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">Match</div>
+      <div class="card-body p-3" style="font-size:0.875rem;">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted fw-normal">Ticket field</dt><dd class="col-7 mono">{{ rule.ticket_field }}</dd>
+          <dt class="col-5 text-muted fw-normal">Ticket type</dt><dd class="col-7">{{ rule.ticket_value }}</dd>
+          <dt class="col-5 text-muted fw-normal">Event name</dt><dd class="col-7">{% if rule.event_name_contains %}contains "{{ rule.event_name_contains }}"{% else %}<span class="text-muted">any</span>{% endif %}</dd>
+          <dt class="col-5 text-muted fw-normal">Endpoint</dt><dd class="col-7">{% if rule.endpoint %}<a href="{% url 'webhooks:endpoint_detail' rule.endpoint.id %}">{{ rule.endpoint.name }}</a>{% else %}<span class="text-muted">any</span>{% endif %}</dd>
+          <dt class="col-5 text-muted fw-normal">Delivery</dt><dd class="col-7 mb-0">Merge field <code>{{ rule.mailchimp_merge_field }}</code> + tag "{{ rule.mailchimp_tag }}"</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">Voucher</div>
+      <div class="card-body p-3" style="font-size:0.875rem;">
+        <dl class="row mb-0">
+          <dt class="col-5 text-muted fw-normal">Value</dt>
+          <dd class="col-7">Up to {{ rule.currency_code }} {{ rule.amount_per_trip }} per trip · {{ rule.trips_per_voucher }} trip{{ rule.trips_per_voucher|pluralize }} · {{ rule.get_voucher_type_display }}{% if rule.vehicle_categories %} · {{ rule.vehicle_categories|join:", "|lower }}{% endif %}</dd>
+          <dt class="col-5 text-muted fw-normal">Valid</dt>
+          <dd class="col-7">{% timezone rule.timezone %}{{ rule.starts_at|date:"D M j, g:i A" }} – {{ rule.ends_at|date:"D M j, g:i A T" }}{% endtimezone %}</dd>
+          <dt class="col-5 text-muted fw-normal">Geofence</dt>
+          <dd class="col-7">{% if rule.has_geofence %}{{ rule.get_trip_restriction_type_display }}, {{ rule.venue_radius_m }} m{% if rule.venue_address %} of {{ rule.venue_address }}{% endif %}{% else %}<span class="text-muted">none</span>{% endif %}</dd>
+          <dt class="col-5 text-muted fw-normal">Uber program</dt>
+          <dd class="col-7 mb-0">
+            {% if rule.uber_program_id %}<span class="mono">{{ rule.uber_program_id }}</span>{% else %}<span class="text-muted">not created yet</span>{% endif %}
+            {% if rule.uber_dirty %}<div class="text-warning" style="font-size:0.75rem;">Unsynced changes</div>{% endif %}
+            {% if rule.last_synced_at %}<div class="text-muted" style="font-size:0.75rem;">Last synced {{ rule.last_synced_at|timesince }} ago</div>{% endif %}
+          </dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex align-items-center justify-content-between mb-2">
+  <h2 class="m-0" style="font-size:1rem; font-weight:600; color:var(--heading);">Vouchers issued</h2>
+  <form method="get" class="m-0">
+    <select name="status" class="form-select form-select-sm" onchange="this.form.submit()">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == selected_status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+{% if page_obj.object_list %}
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle">
+      <thead>
+        <tr><th>Buyer</th><th>Status</th><th>Code</th><th>Webhook</th><th>When</th></tr>
+      </thead>
+      <tbody>
+        {% for g in page_obj %}
+        <tr>
+          <td>{{ g.email }}</td>
+          <td>
+            <span class="status-badge status-{{ g.status }}">{{ g.get_status_display }}</span>
+            {% if g.error %}<div class="text-danger mt-1" style="font-size:0.75rem; max-width:320px;">{{ g.error }}</div>{% endif %}
+          </td>
+          <td>{% if g.code %}<a href="{{ g.code.code_link }}" target="_blank" rel="noopener" class="mono">{{ g.code.code_text|default:"link" }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td>{% if g.webhook_event %}<a href="{% url 'webhooks:event_detail' g.webhook_event.endpoint_id g.webhook_event.id %}" style="font-size:0.8125rem;">View event</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="text-muted" style="font-size:0.8125rem;">{{ g.created_at|timesince }} ago</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if page_obj.paginator.num_pages > 1 %}
+<div class="d-flex align-items-center justify-content-between mt-3">
+  <span class="text-muted" style="font-size:0.8125rem;">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+  <div class="d-flex gap-2">
+    {% if page_obj.has_previous %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}"><i class="bi bi-chevron-left"></i> Prev</a>{% endif %}
+    {% if page_obj.has_next %}<a class="btn btn-sm btn-outline-secondary" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}">Next <i class="bi bi-chevron-right"></i></a>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% else %}
+<div class="card"><div class="card-body"><div class="empty-state">
+  <i class="bi bi-ticket-perforated"></i>
+  <p class="mb-0">No vouchers issued yet. They'll show here when a matching purchase arrives.</p>
+</div></div></div>
+{% endif %}
+{% endblock %}

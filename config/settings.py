@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'webhooks',
     'competitors',
+    'vouchers',
 ]
 
 MIDDLEWARE = [
@@ -145,6 +146,17 @@ BRAND_DESCRIPTION = os.environ.get(
     'more), building community around music, culture, and in-person gatherings.',
 )
 
+# Uber for Business — Vouchers API (send ticket buyers an Uber voucher). Unset =
+# voucher rules can be created but nothing is sent to Uber.
+# Sandbox: UBER_API_BASE=https://sandbox-api.uber.com (needs Uber approval).
+UBER_CLIENT_ID = os.environ.get('UBER_CLIENT_ID', '')
+UBER_CLIENT_SECRET = os.environ.get('UBER_CLIENT_SECRET', '')
+UBER_ORGANIZATION_ID = os.environ.get('UBER_ORGANIZATION_ID', '')
+UBER_API_BASE = os.environ.get('UBER_API_BASE', 'https://api.uber.com')
+UBER_AUTH_URL = os.environ.get('UBER_AUTH_URL', 'https://auth.uber.com/oauth/v2/token')
+# Unused voucher codes to keep ready per rule, so purchases never wait on Uber.
+UBER_VOUCHER_POOL_SIZE = int(os.environ.get('UBER_VOUCHER_POOL_SIZE', '10'))
+
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/'
 LOGOUT_REDIRECT_URL = '/login/'
@@ -182,6 +194,11 @@ LOGGING = {
             'propagate': False,
         },
         'webhooks': {
+            'handlers': ['console'],
+            'level': LOG_LEVEL,
+            'propagate': False,
+        },
+        'vouchers': {
             'handlers': ['console'],
             'level': LOG_LEVEL,
             'propagate': False,

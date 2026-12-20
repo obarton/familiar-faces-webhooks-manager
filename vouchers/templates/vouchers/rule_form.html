@@ -1,0 +1,179 @@
+{% extends "webhooks/base.html" %}
+
+{% block title %}{% if is_edit %}Edit Voucher Rule{% else %}New Voucher Rule{% endif %} — Marketing Ops Dashboard{% endblock %}
+{% block extra_head %}{% include "vouchers/_styles.html" %}{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-4">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'vouchers:rule_list' %}">Uber Vouchers</a></li>
+    {% if is_edit %}<li class="breadcrumb-item"><a href="{% url 'vouchers:rule_detail' rule.id %}">{{ rule.name }}</a></li>{% endif %}
+    <li class="breadcrumb-item active">{% if is_edit %}Edit{% else %}New Rule{% endif %}</li>
+  </ol>
+</nav>
+
+<div class="page-header">
+  <h1>{% if is_edit %}Edit Voucher Rule{% else %}New Voucher Rule{% endif %}</h1>
+</div>
+
+{% include "vouchers/_integrations.html" %}
+
+{% if is_edit and rule.uber_program_id %}
+<div class="alert alert-info mb-4">
+  <i class="bi bi-info-circle me-1"></i>
+  Changes are pushed to the existing Uber program when you save. Once the program has started,
+  Uber won't let you change the start time or vehicle types, and the end time can only be extended.
+</div>
+{% endif %}
+
+<form method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      <div class="card mb-4">
+        <div class="card-header">1 · Which purchases get a voucher</div>
+        <div class="card-body p-4">
+          <div class="mb-3">{% include "vouchers/_field.html" with field=form.name %}</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">{% include "vouchers/_field.html" with field=form.ticket_field %}</div>
+            <div class="col-md-7">{% include "vouchers/_field.html" with field=form.ticket_value %}</div>
+          </div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">{% include "vouchers/_field.html" with field=form.endpoint %}</div>
+            <div class="col-md-6">{% include "vouchers/_field.html" with field=form.event_name_contains %}</div>
+          </div>
+          <div class="form-check">
+            {{ form.is_active }}
+            <label class="form-check-label" for="{{ form.is_active.id_for_label }}" style="font-size:0.875rem;">Active</label>
+            <div class="form-text">{{ form.is_active.help_text }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">2 · Voucher value</div>
+        <div class="card-body p-4">
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">{% include "vouchers/_field.html" with field=form.voucher_type %}</div>
+            <div class="col-md-3">{% include "vouchers/_field.html" with field=form.currency_code %}</div>
+            <div class="col-md-5">{% include "vouchers/_field.html" with field=form.amount_per_trip %}</div>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-4">{% include "vouchers/_field.html" with field=form.trips_per_voucher %}</div>
+            <div class="col-md-8">
+              <label class="form-label" style="font-size:0.8125rem;">Vehicle types</label>
+              <div style="font-size:0.875rem;">
+                {% for cb in form.vehicle_categories %}
+                  <div class="form-check">{{ cb.tag }} <label class="form-check-label" for="{{ cb.id_for_label }}">{{ cb.choice_label }}</label></div>
+                {% endfor %}
+              </div>
+              <div class="form-text">{{ form.vehicle_categories.help_text }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">3 · When it can be used</div>
+        <div class="card-body p-4">
+          <div class="mb-3">{% include "vouchers/_field.html" with field=form.timezone %}</div>
+          <div class="row g-3">
+            <div class="col-md-6">{% include "vouchers/_field.html" with field=form.starts_at %}</div>
+            <div class="col-md-6">{% include "vouchers/_field.html" with field=form.ends_at %}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">4 · Venue geofence <span class="text-muted fw-normal text-lowercase">(optional)</span></div>
+        <div class="card-body p-4">
+          <p class="form-text mt-0 mb-3">
+            Leave latitude and longitude blank to allow rides anywhere. To find them, right-click the venue
+            in Google Maps; the first item in the menu is "lat, lng".
+          </p>
+          <div class="mb-3">{% include "vouchers/_field.html" with field=form.venue_address %}</div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-4">{% include "vouchers/_field.html" with field=form.venue_lat %}</div>
+            <div class="col-md-4">{% include "vouchers/_field.html" with field=form.venue_lng %}</div>
+            <div class="col-md-4">{% include "vouchers/_field.html" with field=form.venue_radius_m %}</div>
+          </div>
+          <div>{% include "vouchers/_field.html" with field=form.trip_restriction_type %}</div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header">5 · Limits &amp; delivery</div>
+        <div class="card-body p-4">
+          <div class="row g-3 mb-3">
+            <div class="col-md-5">{% include "vouchers/_field.html" with field=form.max_vouchers %}</div>
+            <div class="col-md-7">{% include "vouchers/_field.html" with field=form.expense_memo %}</div>
+          </div>
+          <p class="form-text mt-0 mb-3">Each buyer email gets at most one voucher per rule, even if the webhook is replayed.</p>
+          <div class="row g-3">
+            <div class="col-md-5">{% include "vouchers/_field.html" with field=form.mailchimp_merge_field %}</div>
+            <div class="col-md-7">{% include "vouchers/_field.html" with field=form.mailchimp_tag %}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex gap-2 mb-4">
+        <button type="submit" class="btn btn-primary btn-sm">
+          {% if is_edit %}<i class="bi bi-check-lg"></i> Save changes{% else %}<i class="bi bi-plus-lg"></i> Create Rule{% endif %}
+        </button>
+        <a href="{% if is_edit %}{% url 'vouchers:rule_detail' rule.id %}{% else %}{% url 'vouchers:rule_list' %}{% endif %}" class="btn btn-sm btn-outline-secondary">Cancel</a>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card mb-4">
+        <div class="card-header">Fields in recent webhooks</div>
+        <div class="card-body p-0">
+          {% if payload_fields %}
+          <p class="form-text px-3 pt-3 mb-2">Click a field to use it as the ticket field.</p>
+          <table class="table table-sm mb-0" style="font-size:0.75rem;">
+            <tbody>
+              {% for path, sample in payload_fields %}
+              <tr>
+                <td><a href="#" class="mono text-decoration-none js-use-field" data-path="{{ path }}">{{ path }}</a></td>
+                <td class="text-muted text-truncate" style="max-width:120px;" title="{{ sample }}">{{ sample }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+          {% else %}
+          <p class="form-text p-3 mb-0">No JSON webhooks received yet. Once a purchase comes in, its fields will show here.</p>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">How delivery works</div>
+        <div class="card-body p-3" style="font-size:0.8125rem;">
+          <ol class="ps-3 mb-0">
+            <li class="mb-1">A matching purchase claims a voucher code from this rule's pool.</li>
+            <li class="mb-1">The voucher link is written to the buyer's Mailchimp merge field (default <code>*|UBERLINK|*</code>).</li>
+            <li class="mb-1">The tag is added. Set up a Mailchimp journey that starts on this tag and emails the link.</li>
+            <li>If the pool is empty, the voucher waits as <em>pending</em> and goes out on the next sync (every 15 min).</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  document.querySelectorAll('.js-use-field').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var input = document.getElementById('{{ form.ticket_field.id_for_label }}');
+      input.value = a.dataset.path;
+      input.focus();
+    });
+  });
+</script>
+{% endblock %}

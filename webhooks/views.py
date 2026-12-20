@@ -336,6 +336,22 @@ def _process_event(event):
         logger.exception('Webhook post-processing failed for endpoint %s (event %s)',
                          endpoint.slug, event.id)
 
+    # Uber vouchers run after the Mailchimp sync above and are isolated so a
+    # failure can't affect tagging. Delivery upserts the member itself, so it
+    # still works if the upsert above failed.
+    try:
+        payload = json.loads(event.body)
+    except (ValueError, TypeError):
+        return
+    if not isinstance(payload, dict):
+        return
+    try:
+        from vouchers.service import handle_webhook_event
+        handle_webhook_event(event, payload)
+    except Exception:
+        logger.exception('Uber voucher processing failed for endpoint %s (event %s)',
+                         endpoint.slug, event.id)
+
 
 @login_required
 def event_replay(request, id, event_id):
