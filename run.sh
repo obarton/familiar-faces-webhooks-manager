@@ -44,6 +44,10 @@ echo "==> Background refresh worker (every ${INTERVAL}s)"
 "$PY" manage.py refresh_competitors --loop "$INTERVAL" &
 pids+=($!)
 
+echo "==> Uber voucher sync (every ${INTERVAL}s)"
+"$PY" manage.py sync_vouchers --loop "$INTERVAL" &
+pids+=($!)
+
 echo "==> Web server at http://127.0.0.1:${PORT}/"
 "$PY" manage.py runserver "$PORT" &
 pids+=($!)

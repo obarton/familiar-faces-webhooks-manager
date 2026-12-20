@@ -100,3 +100,34 @@ def add_tags(email, tag_names):
         return
 
     _request('POST', f'/lists/{list_id}/members/{_subscriber_hash(email)}/tags', {'tags': found})
+
+
+def is_configured():
+    return bool(_base_url() and _list_id())
+
+
+def set_merge_fields(email, merge_fields):
+    """Writes merge fields on a member, creating them as subscribed if they
+    don't exist yet (same upsert semantics as upsert_subscriber). Merge fields
+    not passed are left unchanged. Returns True on success."""
+    list_id = _list_id()
+    if not list_id or not email:
+        return False
+    result = _request('PUT', f'/lists/{list_id}/members/{_subscriber_hash(email)}', {
+        'email_address': email,
+        'status_if_new': 'subscribed',
+        'merge_fields': merge_fields,
+    })
+    return result is not None
+
+
+def apply_tags(email, tag_names):
+    """Adds tags to a member, creating any tag that doesn't exist yet (unlike
+    add_tags, which only applies tags already present in Mailchimp). Returns
+    True on success."""
+    list_id = _list_id()
+    if not list_id or not email or not tag_names:
+        return False
+    result = _request('POST', f'/lists/{list_id}/members/{_subscriber_hash(email)}/tags',
+                      {'tags': [{'name': n, 'status': 'active'} for n in tag_names]})
+    return result is not None

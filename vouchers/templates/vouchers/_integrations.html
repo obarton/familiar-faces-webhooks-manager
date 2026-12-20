@@ -1,0 +1,12 @@
+{% if not integrations.uber or not integrations.mailchimp %}
+<div class="alert alert-warning mb-4">
+  <i class="bi bi-exclamation-triangle me-1"></i>
+  {% if not integrations.uber %}
+    Uber isn't connected: set <code>UBER_CLIENT_ID</code>, <code>UBER_CLIENT_SECRET</code> and <code>UBER_ORGANIZATION_ID</code>.
+    You can still create rules, but no vouchers will be generated.
+  {% endif %}
+  {% if not integrations.mailchimp %}
+    Mailchimp isn't connected (<code>MAILCHIMP_API_KEY</code> / <code>MAILCHIMP_AUDIENCE_ID</code>), so vouchers can't be delivered.
+  {% endif %}
+</div>
+{% endif %}

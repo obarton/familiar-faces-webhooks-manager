@@ -49,6 +49,13 @@ envVarGroups:
         sync: false
       - key: MAILCHIMP_AUDIENCE_ID
         sync: false
+      # --- Uber for Business vouchers (sync job + webhook delivery) ---
+      - key: UBER_CLIENT_ID
+        sync: false
+      - key: UBER_CLIENT_SECRET
+        sync: false
+      - key: UBER_ORGANIZATION_ID
+        sync: false
 
 services:
   # 1. Web app -------------------------------------------------------------
@@ -72,7 +79,8 @@ services:
   # Runs the one-shot command every 15 minutes: it crawls any competitor that
   # was queued from the UI or has gone stale, generates any queued AI landscape
   # report, and auto-queues a fresh landscape report once per calendar month,
-  # then exits. Cheaper than an always-on worker. (For an always-on worker
+  # then tops up Uber voucher code pools and sends any pending vouchers, and
+  # exits. (`;` so a competitor failure doesn't skip the voucher sync.) Cheaper than an always-on worker. (For an always-on worker
   # instead, change `type: cron` + `schedule` to `type: worker` and use
   # `--loop 900` in the start command.)
   - type: cron
@@ -81,7 +89,7 @@ services:
     plan: starter
     schedule: "*/15 * * * *"
     buildCommand: "pip install -r requirements.txt"
-    startCommand: "python manage.py refresh_competitors"
+    startCommand: "python manage.py refresh_competitors; python manage.py sync_vouchers"
     envVars:
       - fromGroup: marketing-ops-env    # includes DATABASE_URL
       - key: SECRET_KEY
